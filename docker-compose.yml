@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    # ... остальной код postgres без изменений ...
+
+  app:
+    # Явное указание build как объекта
+    build:
+      context: .  # Контекст сборки
+      dockerfile: Dockerfile  # Имя Dockerfile
+      # args:  # Можно добавить build-аргументы
+      #   PYTHON_VERSION: 3.11
+    container_name: todo_app
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://todo_user:todo_password@postgres:5432/todo_db
+      SECRET_KEY: your-secret-key-here-change-in-production
+      CREATE_TABLES: "True"
+      DEBUG: "True"  # Добавляем DEBUG режим
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./app:/app  # Для разработки: монтируем код
+      # - ./logs:/app/logs  # Можно добавить для логов
+    networks:
+      - todo_network
+    # Команда запуска с инициализацией БД
+    command: >
+      sh -c "python -m app.init_db &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+networks:
+  todo_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
